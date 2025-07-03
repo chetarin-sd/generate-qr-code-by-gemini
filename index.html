@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เครื่องมือสร้าง QR Code</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- qrcode.js library for QR code generation -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <!-- Google Fonts for Thai typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Apply Sarabun font to the body */
+        body {
+            font-family: 'Sarabun', sans-serif;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 dark:bg-gray-900 flex items-center justify-center min-h-screen p-4">
+    <!-- Main container card -->
+    <div class="w-full max-w-md mx-auto bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-8">
+        <h1 class="text-2xl md:text-3xl font-bold text-center text-gray-800 dark:text-white mb-6">สร้าง QR Code</h1>
+        <p class="text-center text-gray-500 dark:text-gray-400 mb-8">ใส่ข้อความหรือลิงก์ที่ต้องการแปลงเป็น QR Code</p>
+
+        <!-- Input field for text or URL -->
+        <div class="mb-6">
+            <label for="text-input" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">ข้อความ หรือ
+                URL:</label>
+            <input type="text" id="text-input"
+                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
+                placeholder="กรอกข้อมูลที่นี่...">
+        </div>
+
+        <!-- Container to display the generated QR code -->
+        <div id="qrcode-container"
+            class="flex justify-center items-center p-4 bg-white rounded-lg mb-6 min-h-[280px] w-[280px] mx-auto shadow-inner">
+            <!-- The QR code will be generated inside this div -->
+            <div id="qrcode" class="flex justify-center items-center"></div>
+            <!-- Placeholder text shown when there is no input -->
+            <p id="placeholder-text" class="text-gray-400 dark:text-gray-500 text-center">QR Code จะแสดงที่นี่</p>
+        </div>
+
+        <!-- Download button -->
+        <button id="download-btn"
+            class="w-full text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-3 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-300"
+            disabled>
+            ดาวน์โหลด QR Code
+        </button>
+    </div>
+
+    <script>
+        // Get references to the HTML elements
+        const textInput = document.getElementById('text-input');
+        const qrcodeContainer = document.getElementById('qrcode');
+        const placeholderText = document.getElementById('placeholder-text');
+        const downloadBtn = document.getElementById('download-btn');
+
+        // Initialize the QRCode object. It will be created when the user types.
+        let qrcode = null;
+
+        // Function to generate or update the QR Code
+        const generateOrUpdateQrCode = (text) => {
+            // If the input text is empty
+            if (!text.trim()) {
+                // Clear the QR code display and show the placeholder text
+                qrcodeContainer.innerHTML = '';
+                placeholderText.style.display = 'block';
+                // Disable the download button
+                downloadBtn.disabled = true;
+                // Reset the qrcode object
+                qrcode = null;
+                return;
+            }
+
+            // Hide the placeholder text
+            placeholderText.style.display = 'none';
+
+            // If a QRCode instance doesn't exist, create a new one
+            if (!qrcode) {
+                qrcode = new QRCode(qrcodeContainer, {
+                    text: text,
+                    width: 256,
+                    height: 256,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H // High correction level
+                });
+            } else {
+                // If it already exists, just update its text content
+                qrcode.makeCode(text);
+            }
+
+            // Enable the download button
+            downloadBtn.disabled = false;
+        };
+
+        // Add an 'input' event listener to the text field for real-time generation
+        textInput.addEventListener('input', (e) => {
+            generateOrUpdateQrCode(e.target.value);
+        });
+
+        // Add a 'click' event listener to the download button
+        downloadBtn.addEventListener('click', () => {
+            // The library generates an <img> tag inside the container. Find it.
+            const qrImg = qrcodeContainer.querySelector('img');
+
+            if (qrImg) {
+                // Create a temporary anchor element for downloading
+                const link = document.createElement('a');
+                // Set the download filename
+                link.download = 'qrcode.png';
+                // The `qrcode.js` library generates a base64 Data URL in the img src
+                link.href = qrImg.src;
+                // Append to body, click, and then remove
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        });
+
+        // Initial call to set the correct initial state (placeholder visible, button disabled)
+        generateOrUpdateQrCode('');
+    </script>
+</body>
+
+</html>

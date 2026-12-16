@@ -36,11 +36,22 @@
                 placeholder="กรอกข้อมูลที่นี่...">
         </div>
 
+        <!-- Optional logo upload -->
+        <div class="mb-6">
+            <label for="logo-input" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">รูปโลโก้ (ไม่บังคับ):</label>
+            <div class="flex gap-2">
+                <input type="file" id="logo-input" accept="image/*"
+                    class="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 dark:text-gray-400 dark:bg-gray-700 dark:border-gray-600">
+                <button id="logo-remove" type="button" class="hidden px-3 text-sm text-white bg-red-600 hover:bg-red-700 rounded-lg">ลบ</button>
+            </div>
+        </div>
+
         <!-- Container to display the generated QR code -->
         <div id="qrcode-container"
             class="flex justify-center items-center p-4 bg-white rounded-lg mb-6 min-h-[280px] w-[280px] mx-auto shadow-inner">
             <!-- The QR code will be generated inside this div -->
-            <div id="qrcode" class="flex justify-center items-center"></div>
+            <div id="qrcode" class="hidden"></div>
+            <canvas id="qr-output" width="256" height="256" class="hidden"></canvas>
             <!-- Placeholder text shown when there is no input -->
             <p id="placeholder-text" class="text-gray-400 dark:text-gray-500 text-center">QR Code จะแสดงที่นี่</p>
         </div>
@@ -60,27 +71,42 @@
         const placeholderText = document.getElementById('placeholder-text');
         const downloadBtn = document.getElementById('download-btn');
 
-        // Initialize the QRCode object. It will be created when the user types.
+        const logoInput = document.getElementById('logo-input');
+        const logoRemove = document.getElementById('logo-remove');
+        const output = document.getElementById('qr-output');
+        let logoImg = null;
         let qrcode = null;
 
-        // Function to generate or update the QR Code
+        // Draw the QR code (from the hidden library canvas) plus the optional logo
+        const render = () => {
+            const src = qrcodeContainer.querySelector('canvas');
+            if (!src) return;
+            const size = output.width;
+            const ctx = output.getContext('2d');
+            ctx.clearRect(0, 0, size, size);
+            ctx.drawImage(src, 0, 0, size, size);
+            if (logoImg) {
+                // Logo covers ~22% of the width; level H tolerates this
+                const box = Math.round(size * 0.22), pad = 6;
+                const x = (size - box) / 2;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x - pad, x - pad, box + pad * 2, box + pad * 2);
+                const r = Math.min(box / logoImg.width, box / logoImg.height);
+                const w = logoImg.width * r, h = logoImg.height * r;
+                ctx.drawImage(logoImg, (size - w) / 2, (size - h) / 2, w, h);
+            }
+        };
+
         const generateOrUpdateQrCode = (text) => {
-            // If the input text is empty
             if (!text.trim()) {
-                // Clear the QR code display and show the placeholder text
                 qrcodeContainer.innerHTML = '';
+                output.classList.add('hidden');
                 placeholderText.style.display = 'block';
-                // Disable the download button
                 downloadBtn.disabled = true;
-                // Reset the qrcode object
                 qrcode = null;
                 return;
             }
-
-            // Hide the placeholder text
             placeholderText.style.display = 'none';
-
-            // If a QRCode instance doesn't exist, create a new one
             if (!qrcode) {
                 qrcode = new QRCode(qrcodeContainer, {
                     text: text,
@@ -88,39 +114,47 @@
                     height: 256,
                     colorDark: "#000000",
                     colorLight: "#ffffff",
-                    correctLevel: QRCode.CorrectLevel.H // High correction level
+                    correctLevel: QRCode.CorrectLevel.H
                 });
             } else {
-                // If it already exists, just update its text content
                 qrcode.makeCode(text);
             }
-
-            // Enable the download button
+            output.classList.remove('hidden');
+            render();
             downloadBtn.disabled = false;
         };
 
-        // Add an 'input' event listener to the text field for real-time generation
-        textInput.addEventListener('input', (e) => {
-            generateOrUpdateQrCode(e.target.value);
+        textInput.addEventListener('input', (e) => generateOrUpdateQrCode(e.target.value));
+
+        logoInput.addEventListener('change', () => {
+            const file = logoInput.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                logoImg = img;
+                logoRemove.classList.remove('hidden');
+                render();
+                URL.revokeObjectURL(url);
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); alert('ไม่สามารถโหลดรูปได้'); };
+            img.src = url;
         });
 
-        // Add a 'click' event listener to the download button
-        downloadBtn.addEventListener('click', () => {
-            // The library generates an <img> tag inside the container. Find it.
-            const qrImg = qrcodeContainer.querySelector('img');
+        logoRemove.addEventListener('click', () => {
+            logoImg = null;
+            logoInput.value = '';
+            logoRemove.classList.add('hidden');
+            render();
+        });
 
-            if (qrImg) {
-                // Create a temporary anchor element for downloading
-                const link = document.createElement('a');
-                // Set the download filename
-                link.download = 'qrcode.png';
-                // The `qrcode.js` library generates a base64 Data URL in the img src
-                link.href = qrImg.src;
-                // Append to body, click, and then remove
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            }
+        downloadBtn.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = 'qrcode.png';
+            link.href = output.toDataURL('image/png');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         });
 
         // Initial call to set the correct initial state (placeholder visible, button disabled)
